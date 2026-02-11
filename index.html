@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nature-Inspired Optimization | ACO & Slime Mold</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg: #050810;
+    --panel: #0a0f1e;
+    --border: #1a2540;
+    --aco-primary: #ff6b2b;
+    --aco-secondary: #ffaa44;
+    --aco-glow: rgba(255,107,43,0.3);
+    --slime-primary: #39d98a;
+    --slime-secondary: #a8f582;
+    --slime-glow: rgba(57,217,138,0.3);
+    --text: #e8eaf6;
+    --muted: #5a6a8a;
+    --accent: #7c8dff;
+    --white: #ffffff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,141,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,141,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .header {
+    position: relative;
+    z-index: 10;
+    padding: 32px 40px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .header-title h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--white);
+  }
+
+  .header-title p {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .badge-bio {
+    background: rgba(124,141,255,0.1);
+    border: 1px solid rgba(124,141,255,0.3);
+    color: var(--accent);
+  }
+
+  /* Tab navigation */
+  .tabs {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    gap: 0;
+    padding: 0 40px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    padding: 18px 32px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    transition: all 0.25s ease;
+    position: relative;
+    background: none;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    text-transform: uppercase;
+  }
+
+  .tab:hover { color: var(--text); }
+
+  .tab.active-aco {
+    color: var(--aco-primary);
+    border-bottom-color: var(--aco-primary);
+  }
+
+  .tab.active-slime {
+    color: var(--slime-primary);
+    border-bottom-color: var(--slime-primary);
+  }
+
+  .tab .dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  .tab-aco .dot { background: var(--aco-primary); box-shadow: 0 0 6px var(--aco-primary); }
+  .tab-slime .dot { background: var(--slime-primary); box-shadow: 0 0 6px var(--slime-primary); }
+
+  /* Main layout */
+  .main {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    height: calc(100vh - 120px);
+  }
+
+  .sidebar {
+    width: 300px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .panel-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+  }
+
+  .panel-section h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .param-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .param-row:last-child { margin-bottom: 0; }
+
+  .param-label {
+    font-size: 11px;
+    color: var(--text);
+    letter-spacing: 0.3px;
+  }
+
+  .param-label sub {
+    font-size: 9px;
+    color: var(--muted);
+  }
+
+  .param-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    min-width: 36px;
+    text-align: right;
+  }
+
+  .slider-wrap {
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  input[type=range] {
+    width: 100%;
+    height: 3px;
+    appearance: none;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .aco-theme input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--aco-primary);
+    box-shadow: 0 0 8px var(--aco-primary);
+    cursor: pointer;
+  }
+
+  .slime-theme input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--slime-primary);
+    box-shadow: 0 0 8px var(--slime-primary);
+    cursor: pointer;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 6px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: 8px;
+  }
+
+  .btn:last-child { margin-bottom: 0; }
+
+  .btn-aco {
+    background: var(--aco-primary);
+    color: #0a0510;
+    box-shadow: 0 4px 20px rgba(255,107,43,0.35);
+  }
+  .btn-aco:hover { background: #ff8044; box-shadow: 0 4px 28px rgba(255,107,43,0.55); transform: translateY(-1px); }
+
+  .btn-slime {
+    background: var(--slime-primary);
+    color: #031a0e;
+    box-shadow: 0 4px 20px rgba(57,217,138,0.35);
+  }
+  .btn-slime:hover { background: #5ae8a0; box-shadow: 0 4px 28px rgba(57,217,138,0.55); transform: translateY(-1px); }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--text); }
+
+  /* Stats */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stat-box {
+    background: rgba(124,141,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    text-align: center;
+  }
+
+  .stat-box .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    display: block;
+  }
+
+  .stat-box .stat-key {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    display: block;
+    margin-top: 3px;
+  }
+
+  .aco-val { color: var(--aco-primary); }
+  .slime-val { color: var(--slime-primary); }
+
+  /* Canvas area */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+
+  canvas {
+    display: block;
+    border-radius: 4px;
+  }
+
+  .canvas-legend {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: rgba(10,15,30,0.9);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    color: var(--muted);
+  }
+  .legend-item:last-child { margin-bottom: 0; }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Description panel */
+  .desc-panel {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(transparent, rgba(5,8,16,0.98));
+    padding: 20px 28px;
+    pointer-events: none;
+  }
+
+  .desc-text {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.8;
+    max-width: 600px;
+  }
+
+  /* Progress bar */
+  .progress-bar-wrap {
+    background: var(--border);
+    border-radius: 2px;
+    height: 3px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .progress-bar {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+
+  .progress-aco { background: linear-gradient(90deg, var(--aco-primary), var(--aco-secondary)); }
+  .progress-slime { background: linear-gradient(90deg, var(--slime-primary), var(--slime-secondary)); }
+
+  .hidden { display: none; }
+
+  /* Toggle */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+
+  .toggle {
+    width: 36px; height: 20px;
+    background: var(--border);
+    border-radius: 10px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle.on-aco { background: var(--aco-primary); }
+  .toggle.on-slime { background: var(--slime-primary); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.2s;
+  }
+  .toggle.on-aco::after, .toggle.on-slime::after { left: 18px; }
+
+  /* Running indicator */
+  .run-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 12px;
+    margin-top: 8px;
+  }
+
+  .run-indicator.running {
+    color: var(--slime-primary);
+    background: rgba(57,217,138,0.1);
+  }
+  .run-indicator.running.aco-run {
+    color: var(--aco-primary);
+    background: rgba(255,107,43,0.1);
+  }
+
+  .pulse {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    animation: pulse 1s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  .algorithm-info {
+    padding: 14px;
+    background: rgba(124,141,255,0.04);
+    border-radius: 6px;
+    border-left: 3px solid var(--accent);
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  .speed-btns {
+    display: flex;
+    gap: 6px;
+  }
+
+  .speed-btn {
+    flex: 1;
+    padding: 7px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 5px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .speed-btn.active-aco { border-color: var(--aco-primary); color: var(--aco-primary); background: rgba(255,107,43,0.08); }
+  .speed-btn.active-slime { border-color: var(--slime-primary); color: var(--slime-primary); background: rgba(57,217,138,0.08); }
+
+  /* Node count selector */
+  select {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    cursor: pointer;
+    margin-top: 6px;
+    appearance: none;
+  }
+  select:focus { border-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">
+    <h1>Nature-Inspired Optimization</h1>
+    <p>Swarm Intelligence Visualization Lab</p>
+  </div>
+  <span class="badge badge-bio">● Bio-Computational</span>
+</div>
+
+<div class="tabs">
+  <button class="tab tab-aco active-aco" onclick="switchTab('aco')">
+    <span class="dot"></span>Ant Colony Optimization
+  </button>
+  <button class="tab tab-slime" onclick="switchTab('slime')">
+    <span class="dot"></span>Slime Mold Optimization
+  </button>
+</div>
+
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar-aco">
+
+    <div class="panel-section">
+      <h3>Parameters</h3>
+      <div class="aco-theme">
+
+        <div class="param-row">
+          <span class="param-label">Ants <sub>(agents)</sub></span>
+          <span class="param-value aco-val" id="aco-ants-val">20</span>
+        </div>
+        <div class="slider-wrap aco-theme">
+          <input type="range" min="5" max="60" value="20" id="aco-ants"
+            oninput="document.getElementById('aco-ants-val').textContent=this.value">
+        </div>
+
+        <div class="param-row" style="margin-top:14px">
+          <span class="param-label">α Pheromone</span>
+          <span class="param-value aco-val" id="aco-alpha-val">1.0</span>
+        </div>
+        <div class="slider-wrap aco-theme">
+          <input type="range" min="1" max="50" value="10" id="aco-alpha"
+            oninput="document.getElementById('aco-alpha-val').textContent=(this.value/10).toFixed(1)">
+        </div>
+
+        <div class="param-row" style="margin-top:14px">
+          <span class="param-label">β Heuristic</span>
+          <span class="param-value aco-val" id="aco-beta-val">2.0</span>
+        </div>
+        <div class="slider-wrap aco-theme">
+          <input type="range" min="1" max="50" value="20" id="aco-beta"
+            oninput="document.getElementById('aco-beta-val').textContent=(this.value/10).toFixed(1)">
+        </div>
+
+        <div class="param-row" style="margin-top:14px">
+          <span class="param-label">ρ Evaporation</span>
+          <span class="param-value aco-val" id="aco-rho-val">0.10</span>
+        </div>
+        <div class="slider-wrap aco-theme">
+          <input type="range" min="1" max="90" value="10" id="aco-rho"
+            oninput="document.getElementById('aco-rho-val').textContent=(this.value/100).toFixed(2)">
+        </div>
+
+        <div class="param-row" style="margin-top:14px">
+          <span class="param-label">Q Pheromone Deposit</span>
+          <span class="param-value aco-val" id="aco-q-val">100</span>
+        </div>
+        <div class="slider-wrap aco-theme">
+          <input type="range" min="10" max="500" step="10" value="100" id="aco-q"
+            oninput="document.getElementById('aco-q-val').textContent=this.value">
+        </div>
+
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>City Map</h3>
+      <label style="font-size:11px;color:var(--muted)">Number of cities</label>
+      <select id="aco-cities" onchange="resetACO()">
+        <option value="8">8 cities</option>
+        <option value="12" selected>12 cities</option>
+        <option value="16">16 cities</option>
+        <option value="20">20 cities</option>
+        <option value="25">25 cities</option>
+      </select>
+    </div>
+
+    <div class="panel-section">
+      <h3>Speed</h3>
+      <div class="speed-btns" id="aco-speeds">
+        <button class="speed-btn" onclick="setSpeed('aco',0.5,this)">0.5×</button>
+        <button class="speed-btn active-aco" onclick="setSpeed('aco',1,this)">1×</button>
+        <button class="speed-btn" onclick="setSpeed('aco',2,this)">2×</button>
+        <button class="speed-btn" onclick="setSpeed('aco',4,this)">4×</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>Statistics</h3>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span class="stat-val aco-val" id="aco-iter">0</span>
+          <span class="stat-key">Iterations</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val aco-val" id="aco-best">—</span>
+          <span class="stat-key">Best Length</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val aco-val" id="aco-improve">—</span>
+          <span class="stat-key">Improvement</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val aco-val" id="aco-paths">0</span>
+          <span class="stat-key">Paths</span>
+        </div>
+      </div>
+      <div class="progress-bar-wrap" style="margin-top:12px">
+        <div class="progress-bar progress-aco" id="aco-progress" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn btn-aco" onclick="startACO()">▶ Start Simulation</button>
+      <button class="btn btn-secondary" onclick="resetACO()">↺ Reset</button>
+    </div>
+
+    <div class="algorithm-info">
+      <strong style="color:var(--aco-secondary);font-family:'Syne',sans-serif">How ACO works:</strong><br><br>
+      Ants probabilistically choose next cities based on pheromone trails (α) and distance heuristic (β). Pheromones evaporate (ρ) and stronger routes are reinforced, converging to the shortest path.
+    </div>
+
+  </div>
+
+  <!-- Slime Mold Sidebar -->
+  <div class="sidebar hidden" id="sidebar-slime">
+
+    <div class="panel-section">
+      <h3>Parameters</h3>
+      <div class="slime-theme">
+
+        <div class="param-row">
+          <span class="param-label">Agents</span>
+          <span class="param-value slime-val" id="slime-agents-val">150</span>
+        </div>
+        <div class="slider-wrap slime-theme">
+          <input type="range" min="50" max="400" step="10" value="150" id="slime-agents"
+            oninput="document.getElementById('slime-agents-val').textContent=this.value">
+        </div>
+
+        <div class="param-row" style="margin-top:14px">
+          <span class="param-label">Trail Decay</span>
+          <span class="param-value slime-val" id="slime-decay-val">0.92</span>
+        </div>
+        <div class="slider-wrap slime-theme">
+          <input type="range" min="70" max="99" value="92" id="slime-decay"
+            oninput="document.getElementById('slime-decay-val').textContent=(this.value/100).toFixed(2)">
+        </div>
+
+        <div class="param-row" style="margin-top:14px">
+          <span class="param-label">Sensor Angle</span>
+          <span class="param-value slime-val" id="slime-sensor-val">30°</span>
+        </div>
+        <div class="slider-wrap slime-theme">
+          <input type="range" min="10" max="90" value="30" id="slime-sensor"
+            oninput="document.getElementById('slime-sensor-val').textContent=this.value+'°'">
+        </div>
+
+        <div class="param-row" style="margin-top:14px">
+          <span class="param-label">Turn Speed</span>
+          <span class="param-value slime-val" id="slime-turn-val">0.30</span>
+        </div>
+        <div class="slider-wrap slime-theme">
+          <input type="range" min="5" max="80" value="30" id="slime-turn"
+            oninput="document.getElementById('slime-turn-val').textContent=(this.value/100).toFixed(2)">
+        </div>
+
+        <div class="param-row" style="margin-top:14px">
+          <span class="param-label">Deposit Amount</span>
+          <span class="param-value slime-val" id="slime-deposit-val">1.0</span>
+        </div>
+        <div class="slider-wrap slime-theme">
+          <input type="range" min="1" max="30" value="10" id="slime-deposit"
+            oninput="document.getElementById('slime-deposit-val').textContent=(this.value/10).toFixed(1)">
+        </div>
+
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>Network Config</h3>
+      <label style="font-size:11px;color:var(--muted)">Food sources</label>
+      <select id="slime-foods" onchange="resetSlime()">
+        <option value="2">2 sources</option>
+        <option value="3" selected>3 sources</option>
+        <option value="4">4 sources</option>
+        <option value="5">5 sources</option>
+        <option value="6">6 sources</option>
+      </select>
+      <div class="toggle-row" style="margin-top:14px">
+        <span>Show Gradient</span>
+        <div class="toggle on-slime" id="gradient-toggle" onclick="toggleGradient()"></div>
+      </div>
+      <div class="toggle-row">
+        <span>Show Trails</span>
+        <div class="toggle on-slime" id="trail-toggle" onclick="toggleTrails()"></div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>Speed</h3>
+      <div class="speed-btns" id="slime-speeds">
+        <button class="speed-btn" onclick="setSpeed('slime',0.5,this)">0.5×</button>
+        <button class="speed-btn active-slime" onclick="setSpeed('slime',1,this)">1×</button>
+        <button class="speed-btn" onclick="setSpeed('slime',2,this)">2×</button>
+        <button class="speed-btn" onclick="setSpeed('slime',4,this)">4×</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h3>Statistics</h3>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span class="stat-val slime-val" id="slime-steps">0</span>
+          <span class="stat-key">Steps</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val slime-val" id="slime-network">—</span>
+          <span class="stat-key">Network</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val slime-val" id="slime-coverage">0%</span>
+          <span class="stat-key">Coverage</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val slime-val" id="slime-connected">0</span>
+          <span class="stat-key">Connected</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn btn-slime" onclick="startSlime()">▶ Start Simulation</button>
+      <button class="btn btn-secondary" onclick="resetSlime()">↺ Reset</button>
+    </div>
+
+    <div class="algorithm-info">
+      <strong style="color:var(--slime-secondary);font-family:'Syne',sans-serif">How SMO works:</strong><br><br>
+      Agents sense chemical gradients and deposit trails. They steer toward stronger signals, reinforcing efficient paths between food sources. Tubes thicken with flow, forming optimal transport networks.
+    </div>
+
+  </div>
+
+  <!-- Canvas -->
+  <div class="canvas-wrap">
+    <canvas id="main-canvas"></canvas>
+
+    <div class="canvas-legend" id="aco-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#ff6b2b"></div>Active ant</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ffaa44;opacity:0.6"></div>Pheromone trail</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#7c8dff"></div>City node</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ffffff"></div>Best path</div>
+    </div>
+
+    <div class="canvas-legend hidden" id="slime-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#39d98a"></div>Slime agent</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(57,217,138,0.5)"></div>Chemical trail</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ffdd55"></div>Food source</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ff4466"></div>Network hub</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ===================== GLOBAL STATE ===================== */
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+let currentTab = 'aco';
+let animFrame = null;
+let speedMultiplier = { aco: 1, slime: 1 };
+let showGradient = true;
+let showTrails = true;
+
+function resizeCanvas() {
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', () => { resizeCanvas(); if (currentTab === 'aco') drawACO(); else drawSlime(); });
+
+/* ===================== TAB SWITCHING ===================== */
+function switchTab(tab) {
+  if (animFrame) cancelAnimationFrame(animFrame);
+  currentTab = tab;
+  document.getElementById('sidebar-aco').classList.toggle('hidden', tab !== 'aco');
+  document.getElementById('sidebar-slime').classList.toggle('hidden', tab !== 'slime');
+  document.getElementById('aco-legend').classList.toggle('hidden', tab !== 'aco');
+  document.getElementById('slime-legend').classList.toggle('hidden', tab !== 'slime');
+  document.querySelectorAll('.tab').forEach(t => {
+    t.className = t.className.replace(/active-\w+/g, '').trim();
+  });
+  const tabs = document.querySelectorAll('.tab');
+  tabs[0].classList.toggle('active-aco', tab === 'aco');
+  tabs[1].classList.toggle('active-slime', tab === 'slime');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (tab === 'aco') initACO();
+  else initSlime();
+}
+
+function setSpeed(algo, mult, btn) {
+  speedMultiplier[algo] = mult;
+  const container = document.getElementById(`${algo}-speeds`);
+  container.querySelectorAll('.speed-btn').forEach(b => {
+    b.className = 'speed-btn';
+    if (b === btn) b.classList.add(`active-${algo}`);
+  });
+}
+
+function toggleGradient() {
+  showGradient = !showGradient;
+  const t = document.getElementById('gradient-toggle');
+  t.classList.toggle('on-slime', showGradient);
+}
+
+function toggleTrails() {
+  showTrails = !showTrails;
+  const t = document.getElementById('trail-toggle');
+  t.classList.toggle('on-slime', showTrails);
+}
+
+/* ===================== ANT COLONY OPTIMIZATION ===================== */
+let acoState = null;
+let acoRunning = false;
+let acoIteration = 0;
+let acoBestLength = Infinity;
+let acoInitLength = Infinity;
+let acoTimer = null;
+
+function dist(a, b) {
+  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+}
+
+function initACO() {
+  const W = canvas.width, H = canvas.height;
+  const n = parseInt(document.getElementById('aco-cities').value);
+  const cities = [];
+  const margin = 80;
+  for (let i = 0; i < n; i++) {
+    cities.push({
+      x: margin + Math.random() * (W - 2 * margin),
+      y: margin + Math.random() * (H - 2 * margin)
+    });
+  }
+
+  // pheromone matrix
+  const pheromone = Array.from({ length: n }, () => new Array(n).fill(1.0));
+  const dists = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (__, j) => dist(cities[i], cities[j]))
+  );
+
+  acoState = { cities, pheromone, dists, n, bestPath: null, ants: [] };
+  acoIteration = 0;
+  acoBestLength = Infinity;
+  acoInitLength = Infinity;
+  acoRunning = false;
+  updateACOStats();
+  drawACO();
+}
+
+function resetACO() { if (animFrame) cancelAnimationFrame(animFrame); initACO(); }
+
+function startACO() {
+  if (!acoState) initACO();
+  acoRunning = true;
+  runACOLoop();
+}
+
+function getACOParams() {
+  return {
+    numAnts: parseInt(document.getElementById('aco-ants').value),
+    alpha: parseFloat(document.getElementById('aco-alpha').value) / 10,
+    beta: parseFloat(document.getElementById('aco-beta').value) / 10,
+    rho: parseFloat(document.getElementById('aco-rho').value) / 100,
+    Q: parseFloat(document.getElementById('aco-q').value)
+  };
+}
+
+function acoStep() {
+  const { cities, pheromone, dists, n } = acoState;
+  const { numAnts, alpha, beta, rho, Q } = getACOParams();
+
+  const allPaths = [];
+
+  for (let k = 0; k < numAnts; k++) {
+    const visited = new Set();
+    const start = Math.floor(Math.random() * n);
+    const path = [start];
+    visited.add(start);
+
+    while (path.length < n) {
+      const cur = path[path.length - 1];
+      const probs = [];
+      let total = 0;
+
+      for (let j = 0; j < n; j++) {
+        if (!visited.has(j)) {
+          const p = Math.pow(pheromone[cur][j], alpha) *
+            Math.pow(dists[cur][j] > 0 ? 1 / dists[cur][j] : 0, beta);
+          probs.push({ j, p });
+          total += p;
+        }
+      }
+
+      if (total === 0) {
+        const rem = Array.from({ length: n }, (_, i) => i).filter(i => !visited.has(i));
+        path.push(rem[Math.floor(Math.random() * rem.length)]);
+      } else {
+        let r = Math.random() * total;
+        for (const { j, p } of probs) {
+          r -= p;
+          if (r <= 0) { path.push(j); visited.add(j); break; }
+        }
+        if (path.length < visited.size + 1) {
+          const rem = probs.filter(p2 => !visited.has(p2.j));
+          if (rem.length) { path.push(rem[0].j); visited.add(rem[0].j); }
+        }
+      }
+    }
+
+    let len = 0;
+    for (let i = 0; i < path.length - 1; i++) len += dists[path[i]][path[i + 1]];
+    len += dists[path[path.length - 1]][path[0]];
+    allPaths.push({ path, len });
+  }
+
+  // evaporate
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      pheromone[i][j] *= (1 - rho);
+
+  // deposit
+  for (const { path, len } of allPaths) {
+    const deposit = Q / len;
+    for (let i = 0; i < path.length - 1; i++) {
+      pheromone[path[i]][path[i + 1]] += deposit;
+      pheromone[path[i + 1]][path[i]] += deposit;
+    }
+    pheromone[path[path.length - 1]][path[0]] += deposit;
+    pheromone[path[0]][path[path.length - 1]] += deposit;
+  }
+
+  // find best
+  const iterBest = allPaths.reduce((a, b) => a.len < b.len ? a : b);
+  if (iterBest.len < acoBestLength) {
+    acoBestLength = iterBest.len;
+    acoState.bestPath = iterBest.path;
+    if (acoInitLength === Infinity) acoInitLength = iterBest.len;
+  }
+  if (acoInitLength === Infinity && iterBest.len < Infinity) acoInitLength = iterBest.len;
+
+  acoState.ants = allPaths.map(a => ({
+    x: cities[a.path[a.path.length - 1]].x,
+    y: cities[a.path[a.path.length - 1]].y,
+    progress: Math.random()
+  }));
+
+  acoIteration++;
+  updateACOStats();
+}
+
+function updateACOStats() {
+  document.getElementById('aco-iter').textContent = acoIteration;
+  document.getElementById('aco-best').textContent = acoBestLength < Infinity ? Math.round(acoBestLength) : '—';
+  const { n } = acoState || { n: 0 };
+  const numAnts = parseInt(document.getElementById('aco-ants').value);
+  document.getElementById('aco-paths').textContent = acoIteration * numAnts;
+  const improvement = acoInitLength < Infinity && acoBestLength < acoInitLength
+    ? `${((1 - acoBestLength / acoInitLength) * 100).toFixed(1)}%` : '—';
+  document.getElementById('aco-improve').textContent = improvement;
+  const maxIter = 200;
+  document.getElementById('aco-progress').style.width = Math.min(acoIteration / maxIter * 100, 100) + '%';
+}
+
+function drawACO() {
+  const { cities, pheromone, dists, n, bestPath, ants } = acoState;
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // Find max pheromone
+  let maxPh = 0;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++)
+      maxPh = Math.max(maxPh, pheromone[i][j]);
+
+  // Draw edges (pheromone)
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const strength = maxPh > 0 ? pheromone[i][j] / maxPh : 0;
+      if (strength < 0.05) continue;
+      ctx.beginPath();
+      ctx.moveTo(cities[i].x, cities[i].y);
+      ctx.lineTo(cities[j].x, cities[j].y);
+      ctx.strokeStyle = `rgba(255,140,50,${strength * 0.6})`;
+      ctx.lineWidth = strength * 3.5;
+      ctx.stroke();
+    }
+  }
+
+  // Draw best path
+  if (bestPath) {
+    ctx.beginPath();
+    ctx.moveTo(cities[bestPath[0]].x, cities[bestPath[0]].y);
+    for (let i = 1; i < bestPath.length; i++)
+      ctx.lineTo(cities[bestPath[i]].x, cities[bestPath[i]].y);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 2.5;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#fff';
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // Draw ants
+  if (ants && ants.length) {
+    for (const ant of ants) {
+      ctx.beginPath();
+      ctx.arc(ant.x, ant.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,107,43,${0.5 + ant.progress * 0.5})`;
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = '#ff6b2b';
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // Draw cities
+  for (let i = 0; i < n; i++) {
+    const c = cities[i];
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#0a0f1e';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 8, 0, Math.PI * 2);
+    ctx.strokeStyle = '#7c8dff';
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = '#7c8dff';
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // City number
+    ctx.fillStyle = '#7c8dff';
+    ctx.font = 'bold 10px Syne';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(i + 1, c.x, c.y);
+  }
+}
+
+let acoFrameCount = 0;
+function runACOLoop() {
+  if (!acoRunning) return;
+  acoFrameCount++;
+  const speed = speedMultiplier.aco;
+  const stepsPerFrame = speed >= 4 ? 5 : speed >= 2 ? 3 : speed <= 0.5 ? 0 : 1;
+  const shouldStep = speed <= 0.5 ? acoFrameCount % 2 === 0 : true;
+
+  if (shouldStep) {
+    for (let s = 0; s < stepsPerFrame; s++) acoStep();
+    drawACO();
+  }
+
+  if (acoIteration < 300) {
+    animFrame = requestAnimationFrame(runACOLoop);
+  } else {
+    acoRunning = false;
+    drawACO();
+  }
+}
+
+/* ===================== SLIME MOLD OPTIMIZATION ===================== */
+let slimeState = null;
+let slimeRunning = false;
+let slimeStep = 0;
+const TRAIL_W = 2;
+
+function initSlime() {
+  const W = canvas.width, H = canvas.height;
+  const numFoods = parseInt(document.getElementById('slime-foods').value);
+  const numAgents = parseInt(document.getElementById('slime-agents').value);
+
+  // Trail map
+  const trailMap = new Float32Array(Math.ceil(W / TRAIL_W) * Math.ceil(H / TRAIL_W));
+  const tw = Math.ceil(W / TRAIL_W);
+  const th = Math.ceil(H / TRAIL_W);
+
+  // Food sources - placed in a nice pattern
+  const foods = [];
+  const cx = W / 2, cy = H / 2;
+  const r = Math.min(W, H) * 0.33;
+  for (let i = 0; i < numFoods; i++) {
+    const angle = (i / numFoods) * Math.PI * 2 - Math.PI / 2;
+    foods.push({
+      x: cx + Math.cos(angle) * r,
+      y: cy + Math.sin(angle) * r,
+      strength: 80 + Math.random() * 40
+    });
+  }
+
+  // Agents - start from center or near food sources
+  const agents = [];
+  for (let i = 0; i < numAgents; i++) {
+    const foodIdx = Math.floor(Math.random() * numFoods);
+    const f = foods[foodIdx];
+    const ang = Math.random() * Math.PI * 2;
+    const spreadR = 15 + Math.random() * 20;
+    agents.push({
+      x: f.x + Math.cos(ang) * spreadR,
+      y: f.y + Math.sin(ang) * spreadR,
+      angle: ang + Math.PI + (Math.random() - 0.5),
+      speed: 1.2 + Math.random() * 0.8
+    });
+  }
+
+  slimeState = { trailMap, tw, th, foods, agents, W, H };
+  slimeStep = 0;
+  slimeRunning = false;
+  updateSlimeStats();
+  drawSlime();
+}
+
+function resetSlime() { if (animFrame) cancelAnimationFrame(animFrame); initSlime(); }
+
+function startSlime() {
+  if (!slimeState) initSlime();
+  slimeRunning = true;
+  runSlimeLoop();
+}
+
+function getSlimeParams() {
+  return {
+    decay: parseFloat(document.getElementById('slime-decay').value) / 100,
+    sensorAngle: parseFloat(document.getElementById('slime-sensor').value) * Math.PI / 180,
+    turnSpeed: parseFloat(document.getElementById('slime-turn').value) / 100,
+    deposit: parseFloat(document.getElementById('slime-deposit').value) / 10,
+    sensorDist: 18
+  };
+}
+
+function sampleTrail(x, y, state) {
+  const { trailMap, tw, th, W, H } = state;
+  const tx = Math.floor((x / W) * tw);
+  const ty = Math.floor((y / H) * th);
+  if (tx < 0 || tx >= tw || ty < 0 || ty >= th) return 0;
+  return trailMap[ty * tw + tx];
+}
+
+function depositTrail(x, y, amount, state) {
+  const { trailMap, tw, th, W, H } = state;
+  const tx = Math.floor((x / W) * tw);
+  const ty = Math.floor((y / H) * th);
+  if (tx < 0 || tx >= tw || ty < 0 || ty >= th) return;
+  trailMap[ty * tw + tx] = Math.min(255, trailMap[ty * tw + tx] + amount);
+}
+
+function getFoodChemo(x, y, foods) {
+  let total = 0;
+  for (const f of foods) {
+    const d = Math.sqrt((x - f.x) ** 2 + (y - f.y) ** 2);
+    total += f.strength / (1 + d * 0.1);
+  }
+  return total;
+}
+
+function slimeUpdate() {
+  const state = slimeState;
+  const { agents, trailMap, tw, th, foods, W, H } = state;
+  const { decay, sensorAngle, turnSpeed, deposit, sensorDist } = getSlimeParams();
+
+  for (const agent of agents) {
+    // Sense
+    const sLeft = sampleTrail(
+      agent.x + Math.cos(agent.angle - sensorAngle) * sensorDist,
+      agent.y + Math.sin(agent.angle - sensorAngle) * sensorDist, state
+    ) + getFoodChemo(
+      agent.x + Math.cos(agent.angle - sensorAngle) * sensorDist,
+      agent.y + Math.sin(agent.angle - sensorAngle) * sensorDist, foods
+    ) * 0.15;
+
+    const sCenter = sampleTrail(
+      agent.x + Math.cos(agent.angle) * sensorDist,
+      agent.y + Math.sin(agent.angle) * sensorDist, state
+    ) + getFoodChemo(
+      agent.x + Math.cos(agent.angle) * sensorDist,
+      agent.y + Math.sin(agent.angle) * sensorDist, foods
+    ) * 0.15;
+
+    const sRight = sampleTrail(
+      agent.x + Math.cos(agent.angle + sensorAngle) * sensorDist,
+      agent.y + Math.sin(agent.angle + sensorAngle) * sensorDist, state
+    ) + getFoodChemo(
+      agent.x + Math.cos(agent.angle + sensorAngle) * sensorDist,
+      agent.y + Math.sin(agent.angle + sensorAngle) * sensorDist, foods
+    ) * 0.15;
+
+    // Turn
+    if (sCenter > sLeft && sCenter > sRight) {
+      // continue
+    } else if (sLeft > sRight) {
+      agent.angle -= turnSpeed * (0.5 + Math.random() * 0.5);
+    } else if (sRight > sLeft) {
+      agent.angle += turnSpeed * (0.5 + Math.random() * 0.5);
+    } else {
+      agent.angle += (Math.random() - 0.5) * turnSpeed;
+    }
+
+    // Move
+    agent.x += Math.cos(agent.angle) * agent.speed;
+    agent.y += Math.sin(agent.angle) * agent.speed;
+
+    // Wrap
+    if (agent.x < 0) agent.x += W;
+    if (agent.x >= W) agent.x -= W;
+    if (agent.y < 0) agent.y += H;
+    if (agent.y >= H) agent.y -= H;
+
+    // Deposit
+    depositTrail(agent.x, agent.y, deposit, state);
+  }
+
+  // Diffuse & decay
+  const blurred = new Float32Array(trailMap.length);
+  for (let ty = 1; ty < th - 1; ty++) {
+    for (let tx = 1; tx < tw - 1; tx++) {
+      const idx = ty * tw + tx;
+      blurred[idx] = (
+        trailMap[idx] * 4 +
+        trailMap[(ty - 1) * tw + tx] +
+        trailMap[(ty + 1) * tw + tx] +
+        trailMap[ty * tw + (tx - 1)] +
+        trailMap[ty * tw + (tx + 1)]
+      ) / 8 * decay;
+    }
+  }
+  for (let i = 0; i < trailMap.length; i++) trailMap[i] = blurred[i];
+
+  slimeStep++;
+  updateSlimeStats();
+}
+
+function updateSlimeStats() {
+  if (!slimeState) return;
+  const { trailMap, tw, th, foods } = slimeState;
+  document.getElementById('slime-steps').textContent = slimeStep;
+
+  let activePixels = 0;
+  for (let i = 0; i < trailMap.length; i++) if (trailMap[i] > 5) activePixels++;
+  const coverage = ((activePixels / trailMap.length) * 100).toFixed(1);
+  document.getElementById('slime-coverage').textContent = coverage + '%';
+
+  const stage = slimeStep < 50 ? 'Exploring' : slimeStep < 200 ? 'Forming' : slimeStep < 500 ? 'Optimizing' : 'Stable';
+  document.getElementById('slime-network').textContent = stage;
+  document.getElementById('slime-connected').textContent = foods.length;
+}
+
+function drawSlime() {
+  const state = slimeState;
+  if (!state) return;
+  const { trailMap, tw, th, foods, agents, W, H } = state;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw trail map as image
+  if (showTrails) {
+    const imgData = ctx.createImageData(W, H);
+    for (let ty = 0; ty < th; ty++) {
+      for (let tx = 0; tx < tw; tx++) {
+        const v = trailMap[ty * tw + tx];
+        if (v < 2) continue;
+
+        const r = Math.min(255, v * 2);
+        const g = Math.min(255, v * 4);
+        const b = Math.min(255, v * 1.5);
+        const a = Math.min(220, v * 3);
+
+        const px0 = tx * TRAIL_W;
+        const py0 = ty * TRAIL_W;
+        for (let dy = 0; dy < TRAIL_W; dy++) {
+          for (let dx = 0; dx < TRAIL_W; dx++) {
+            const px = px0 + dx, py = py0 + dy;
+            if (px >= W || py >= H) continue;
+            const pidx = (py * W + px) * 4;
+            imgData.data[pidx] = r * 0.1 + 20;
+            imgData.data[pidx + 1] = g;
+            imgData.data[pidx + 2] = b * 0.5 + 80;
+            imgData.data[pidx + 3] = a;
+          }
+        }
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  // Draw gradient halo around foods
+  if (showGradient) {
+    for (const f of foods) {
+      const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 90);
+      grad.addColorStop(0, 'rgba(255,220,50,0.15)');
+      grad.addColorStop(1, 'rgba(255,220,50,0)');
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 90, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+  }
+
+  // Draw agents
+  const maxAgentShow = Math.min(agents.length, 500);
+  for (let i = 0; i < maxAgentShow; i++) {
+    const a = agents[i];
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(57,217,138,0.6)';
+    ctx.fill();
+  }
+
+  // Draw food sources
+  for (const f of foods) {
+    const grad2 = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 22);
+    grad2.addColorStop(0, 'rgba(255,220,50,1)');
+    grad2.addColorStop(0.4, 'rgba(255,170,30,0.8)');
+    grad2.addColorStop(1, 'rgba(255,120,20,0)');
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, 22, 0, Math.PI * 2);
+    ctx.fillStyle = grad2;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, 10, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffdd55';
+    ctx.lineWidth = 2;
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = '#ffdd55';
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px Syne';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⬡', f.x, f.y);
+  }
+}
+
+let slimeFrameCount = 0;
+function runSlimeLoop() {
+  if (!slimeRunning) return;
+  slimeFrameCount++;
+  const speed = speedMultiplier.slime;
+  const stepsPerFrame = speed >= 4 ? 6 : speed >= 2 ? 3 : speed <= 0.5 ? 0 : 1;
+  const shouldStep = speed <= 0.5 ? slimeFrameCount % 2 === 0 : true;
+
+  if (shouldStep) {
+    for (let s = 0; s < stepsPerFrame; s++) slimeUpdate();
+    drawSlime();
+  }
+
+  if (slimeStep < 2000) {
+    animFrame = requestAnimationFrame(runSlimeLoop);
+  } else {
+    slimeRunning = false;
+    drawSlime();
+  }
+}
+
+/* ===================== INIT ===================== */
+initACO();
+</script>
+
+</body>
+</html>
